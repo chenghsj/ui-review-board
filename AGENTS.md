@@ -33,13 +33,13 @@ It runs the real scripts on the demo shop, then retakes `docs/preview-light.png`
 `docs/preview-dark.png` from the board. It must end with `Updated docs/…`. Open both pictures and look
 at them. If the board did not change, undo tiny differences with `git checkout docs/*.png`.
 
+It does not press the board's other buttons. After changing how the board behaves, also try the change
+in a browser on a copy of a review, in Chrome and Safari: they differ in clicks and focus.
+
 After changing `SKILL.md`, have an agent that has never seen it run a whole review on a throwaway
 project, with you as the user: choices, a "needs work" round, the merge and the clean-up. Ask it
 where the text was unclear, and check what it left behind. Reading the text again does not find
 what running it does.
-
-It does not press the board's other buttons. After changing how the board behaves, also try the change
-in a browser on a copy of a review, in Chrome and Safari: they differ in clicks and focus.
 
 ## Publish
 
