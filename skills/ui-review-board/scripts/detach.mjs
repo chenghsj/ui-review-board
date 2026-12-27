@@ -22,31 +22,43 @@ function began(id) {
     return null
   }
 }
-/** False when the id has passed to another program since. */
-function same({ id, began: then }) {
-  const now = began(id)
-  return !now || !then || now === then
-}
-function runs(record) {
-  if (!same(record)) return false
+// A sandbox may let a process neither see nor signal what was started outside it.
+const OUTSIDE = "In a sandbox, run this outside it."
+/** Whether what was recorded still runs: "yes", "no", or "unknown" where this process may not ask. */
+function state(record) {
+  const now = began(record.id)
+  // The id has passed to another program since.
+  if (now && record.began && now !== record.began) return "no"
   try {
     // Its whole group is asked: a package script may have ended and left the server it started.
     process.kill(windows ? record.id : -record.id, 0)
-    return true
-  } catch {
-    return false
+    return "yes"
+  } catch (error) {
+    if (error.code !== "EPERM") return "no"
+    // Something has the id and may not be signalled from here. It is known to be this one only if its start could be read.
+    return now && record.began ? "yes" : "unknown"
   }
 }
+/** False when it may still be running: its record is then kept. */
 function stop(record, name = "") {
-  if (!same(record)) return console.log(`${record.id} is another program now, left alone${name}`)
+  const now = began(record.id)
+  if (now && record.began && now !== record.began) {
+    console.log(`${record.id} is another program now, left alone${name}`)
+    return true
+  }
   try {
     // With everything it started: a package script is not the server itself.
     if (windows) execFileSync("taskkill", ["/pid", String(record.id), "/t", "/f"], { stdio: "ignore" })
     else process.kill(-record.id)
     console.log(`stopped ${record.id}${name}`)
-  } catch {
+  } catch (error) {
+    if (error.code === "EPERM") {
+      console.error(`${record.id} could not be stopped${name}: this process is not allowed to signal it. ${OUTSIDE}`)
+      return false
+    }
     console.log(`${record.id} was not running${name}`)
   }
+  return true
 }
 
 // Below 2 a group is not one program: -1 would reach every process the user has.
@@ -67,30 +79,43 @@ function records(path) {
   return readdirSync(at).filter((name) => name.endsWith(".json")).sort().map((name) => read(join(at, name))).filter(Boolean)
 }
 
+const SAYS = { yes: "running", no: "not running", unknown: "cannot tell" }
 const [first, ...rest] = process.argv.slice(2)
 if (first === "--list" && rest.length) {
   const all = rest.flatMap(records)
-  for (const record of all) console.log(`${record.log}: ${runs(record) ? "running" : "not running"}, id ${record.id}, started in ${record.cwd} with: ${record.command.join(" ")}`)
+  for (const record of all) {
+    const now = state(record)
+    if (now === "unknown") process.exitCode = 1
+    console.log(`${record.log}: ${SAYS[now]}, id ${record.id}, started in ${record.cwd} with: ${record.command.join(" ")}`)
+  }
+  if (process.exitCode) console.error(`This process is not allowed to ask whether they run. ${OUTSIDE}`)
   if (!all.length) console.log("Nothing was started with a log there.")
 } else if (first === "--stop" && rest.length) {
   for (const arg of rest) {
     if (/^\d+$/.test(arg)) {
-      if (real(Number(arg))) stop({ id: Number(arg) })
-      else console.log(`${arg} is not a process this started`)
+      if (!real(Number(arg))) console.log(`${arg} is not a process this started`)
+      else if (!stop({ id: Number(arg) })) process.exitCode = 1
       continue
     }
     const all = records(arg)
     for (const record of all) {
-      stop(record, ` (${record.log})`)
-      rmSync(record.file, { force: true })
+      try {
+        // Kept while it may still run: it is all there is to find the process by.
+        if (stop(record, ` (${record.log})`)) rmSync(record.file, { force: true })
+        else process.exitCode = 1
+      } catch (error) {
+        console.error(`Its record could not be removed: ${error.message}`)
+        process.exitCode = 1
+      }
     }
     if (!all.length) console.log(`Nothing was started with a log at ${arg}`)
   }
 } else if (first && !first.startsWith("--") && rest.length) {
-  const log = resolve(first), old = read(recordOf(log))
-  if (old && runs(old)) {
+  const log = resolve(first), old = read(recordOf(log)), was = old ? state(old) : "no"
+  if (was !== "no") {
     // A second one under the same log would leave the first running with nothing to find it by.
-    console.error(`${first} already has a process running (id ${old.id}). Stop it first: detach.mjs --stop ${first}`)
+    if (was === "yes") console.error(`${first} already has a process running (id ${old.id}). Stop it first: detach.mjs --stop ${first}`)
+    else console.error(`${first} has a process recorded (id ${old.id}), and this process is not allowed to ask whether it still runs. ${OUTSIDE}`)
     process.exit(1)
   }
   mkdirSync(dirname(log), { recursive: true })

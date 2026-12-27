@@ -11,8 +11,10 @@ The user judges pictures, one change at a time. You make the changes, take the p
 what they choose. Needs Node 22+ and Chrome, Edge or Chromium; nothing to install.
 
 `SKILL` below is this file's folder. `REVIEW` is a new folder for this review outside the project:
-`~/.cache/ui-review/<name>`, or anywhere else you can write. `<name>` is a short name you choose for
-the review, such as `shop-checkout`.
+`~/.cache/ui-review/<name>`, or another that is kept when the machine restarts. Not a temporary
+folder, even where that is the only place a sandbox lets you write without asking: the review's
+worktrees, its notes and the user's choices are in it. `<name>` is a short name you choose for the
+review, such as `shop-checkout`.
 
 Other reviews may be running at the same time, in this repository too, so share nothing with them:
 no fixed ports, and no branch, ref or folder without `<name>` in it.
@@ -22,14 +24,17 @@ current. Its first lines say where the review stands and what is left to do: cha
 changes, rather than adding below. Then the user's branch and base commit, your worktrees, and
 whatever cost you a failed command, such as where `node` is.
 
-To take over a review, find its folder with `git worktree list` and read the notes. Then:
+To take over a review, find its folder with `git worktree list` and read the notes. Only one
+session may work on a review at a time: unless the user has said that the earlier one is gone, ask
+before you change anything. Then:
 
 ```sh
 node SKILL/scripts/detach.mjs --list REVIEW/logs   # each server: running or not, and how it was started
 node SKILL/scripts/board.mjs status REVIEW         # what the user has chosen so far
 ```
 
-"running" can be trusted: a program that was since given the same id does not count. Start again
+"running" can be trusted: a program that was since given the same id does not count. "cannot
+tell" means a sandbox kept the script from asking: run it again outside the sandbox. Start again
 any server that is not running, with the command and in the folder shown. Its address may have
 changed: read it from the log, then correct `review.json`, or give the user the board's new URL.
 
@@ -141,9 +146,10 @@ when they have sent, then run `board.mjs status REVIEW`. Never make or guess a c
 ## 5. Act on the choices
 
 - `needs-work`: check out its commit in `REVIEW/after`, change it as the note and marks say, and
-  amend. Update its ref, its `commit` and, where it no longer fits, its `summary`. Add 1 to its
-  `round` (an item without one is at round 1, so give it 2), take its "after" picture again and
-  look at it. The new round clears the old choice and marks, and shows what was asked.
+  amend. Take its "after" picture again and look at it. Update its ref, its `commit` and, where
+  it no longer fits, its `summary`. Last, add 1 to its `round` (an item without one is at round
+  1, so give it 2): that clears the old choice and marks and shows what was asked, so the new
+  picture has to be there first.
 - `take`: once nothing needs work, cherry-pick the taken commits onto the review branch: a new
   branch `ui-review/<name>` at the base commit, checked out in `REVIEW/after`. Run the project's
   checks on it.
