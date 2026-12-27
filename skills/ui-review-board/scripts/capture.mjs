@@ -182,6 +182,17 @@ async function shoot(browser, item, side) {
     // Client-rendered pages paint after load.
     await until("document.body && document.body.innerText.trim().length > 0 || !!document.querySelector('canvas,img,svg')", "page content")
 
+    const settle = `(async () => {
+      const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      await frames()
+      await document.fonts.ready
+      const inView = [...document.images].filter((img) => { const r = img.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight })
+      await Promise.race([Promise.all(inView.map((img) => img.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 5000))])
+      await frames()
+    })()`
+    // A font that arrives after a scroll would move the page away from where the step put it.
+    await evaluate(settle)
+
     for (const step of shot.steps ?? []) {
       const [name, value] = Object.entries(step)[0]
       if (!steps[name]) throw new Error(`Unknown step "${name}"`)
@@ -189,12 +200,6 @@ async function shoot(browser, item, side) {
     }
 
     if (shot.clip) await point(shot.clip)
-    const settle = `(async () => {
-      await document.fonts.ready
-      const inView = [...document.images].filter((img) => { const r = img.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight })
-      await Promise.race([Promise.all(inView.map((img) => img.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 5000))])
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
-    })()`
     await evaluate(settle)
     await sleep(shot.settle ?? 250)
 
@@ -237,7 +242,8 @@ async function shoot(browser, item, side) {
 
 mkdirSync(join(dir, "shots"), { recursive: true })
 const manifestPath = join(dir, "shots.json")
-const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf8")) : {}
+/** What this run took: [id, side, shot], without a shot where it failed. */
+const taken = []
 const browser = await launch()
 let failed = 0
 const jobs = review.items
@@ -255,16 +261,14 @@ async function shootInTime(item, side, tries = 2) {
 async function work() {
   for (let job = jobs.shift(); job; job = jobs.shift()) {
     const { item, side } = job
-    const entry = (manifest[item.id] ??= {})
     try {
       const shot = await shootInTime(item, side)
-      entry[side] = { ...shot, at: Date.now() }
+      taken.push([item.id, side, { ...shot, at: Date.now() }])
       console.log(`ok    ${item.id} ${side}  ${shot.width}x${shot.height}`)
       for (const error of shot.errors) console.log(`      page error: ${error}`)
     } catch (error) {
       failed++
-      // An old picture would be reviewed as if it were the new one.
-      delete entry[side]
+      taken.push([item.id, side])
       console.log(`FAIL  ${item.id} ${side}  ${error.message}`)
     }
   }
@@ -273,6 +277,13 @@ try {
   await Promise.all([work(), work(), work(), work()])
 } finally {
   await browser.close()
+}
+// Read only now, so that a run for the other side at the same time keeps its results.
+const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf8")) : {}
+for (const [id, side, shot] of taken) {
+  // An old picture must not be reviewed as if it were the new one, so a failed one is dropped.
+  if (shot) (manifest[id] ??= {})[side] = shot
+  else if (manifest[id]) delete manifest[id][side]
 }
 for (const { id } of review.items) {
   const entry = manifest[id]

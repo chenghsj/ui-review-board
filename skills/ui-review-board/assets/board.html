@@ -609,7 +609,7 @@ async function start() {
   $("yes").textContent = t.drop; $("yes").onclick = () => closeConfirm(true)
   $("list").onscroll = window.onresize = () => closeConfirm()
   $("autoText").textContent = t.auto
-  $("auto").checked = localStorage.getItem("auto-next") === "1"
+  $("auto").checked = localStorage.getItem("auto-next") !== "0"
   $("auto").onchange = () => localStorage.setItem("auto-next", $("auto").checked ? "1" : "0")
   $("prev").append(t.prev); $("next").append(t.next)
   $("prev").onclick = () => go(index - 1); $("next").onclick = () => go(index + 1)
