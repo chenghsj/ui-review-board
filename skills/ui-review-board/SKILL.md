@@ -14,7 +14,8 @@ what they choose. Needs Node 22+ and Chrome, Edge or Chromium; nothing to instal
 `~/.cache/ui-review/<name>`, or another that is kept when the machine restarts. Not a temporary
 folder, even where that is the only place a sandbox lets you write without asking: the review's
 worktrees, its notes and the user's choices are in it. `<name>` is a short name you choose for the
-review, such as `shop-checkout`.
+review, such as `shop-checkout`. Make the folder above with `mkdir -p`, as it may not exist yet,
+and `REVIEW` with plain `mkdir`: if that fails, an earlier review has the name, so choose another.
 
 Other reviews may be running at the same time, in this repository too, so share nothing with them:
 no fixed ports, and no branch, ref or folder without `<name>` in it.
@@ -140,8 +141,9 @@ node SKILL/scripts/board.mjs wait REVIEW   # exits with the choices once they ar
 
 Give the user the URL; it works only on this machine, and only while the board runs. Tell them
 they can click or drag on a picture to mark a spot and write what they want there. Run `wait` in
-the background if your harness wakes you when a command ends; otherwise ask the user to tell you
-when they have sent, then run `board.mjs status REVIEW`. Never make or guess a choice for them.
+the background only if you know that your harness starts you again when a background command
+ends after your turn is over. If you do not know that, it does not: ask the user to tell you when
+they have sent, then run `board.mjs status REVIEW`. Never make or guess a choice for them.
 
 ## 5. Act on the choices
 
