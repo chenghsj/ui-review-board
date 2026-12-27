@@ -41,6 +41,10 @@ project, with you as the user: choices, a "needs work" round, the merge and the 
 where the text was unclear, and check what it left behind. Reading the text again does not find
 what running it does.
 
+When the change is to a command or to the order of steps, first have a different kind of agent,
+if one is at hand, read the diff and write out what it would run. A run tries one kind of agent
+on one case; this shows what the wording lets another do.
+
 ## Publish
 
 Commit and push to `main` only when the user asks. There is no release step: `npx skills add` reads
