@@ -1,0 +1,34 @@
+{
+  "submittedAt": null,
+  "items": {
+    "price-by-button": {
+      "choice": "take",
+      "note": "",
+      "marks": [],
+      "round": 1
+    },
+    "swatch": {
+      "choice": "needs-work",
+      "note": "",
+      "marks": [
+        {
+          "side": "after",
+          "x": 330,
+          "y": 210,
+          "w": 0,
+          "h": 0,
+          "text": "Larger photo"
+        },
+        {
+          "side": "after",
+          "x": 668,
+          "y": 334,
+          "w": 194,
+          "h": 128,
+          "text": "Write the colour name next to these"
+        }
+      ],
+      "round": 1
+    }
+  }
+}

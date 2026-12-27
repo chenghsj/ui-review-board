@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fjell 2</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 "Avenir Next",Avenir,system-ui,sans-serif;color:#1e2a26;background:#fff}
+header{display:flex;align-items:center;gap:28px;padding:20px 48px;border-bottom:1px solid #e3e8e4;font-size:15px}header b{font-size:20px;letter-spacing:-.02em;margin-right:auto}
+main{display:grid;grid-template-columns:1.15fr 1fr;gap:56px;padding:40px 48px;max-width:1280px;margin:auto}
+.photo{border-radius:14px;overflow:hidden;background:#dfeae6;aspect-ratio:1.08}.photo svg{display:block;width:100%;height:100%}
+h1{font-size:40px;line-height:1.1;letter-spacing:-.03em;margin:4px 0 6px}p{margin:0}.sub{color:#5b6a64}
+.price{font-size:26px;font-weight:600;margin:14px 0 18px}.text{margin-bottom:22px;max-width:46ch}
+.label{font-size:14px;font-weight:600;margin-bottom:8px}select{font:inherit;width:100%;padding:11px 12px;border:1px solid #c4cfc9;border-radius:9px;background:#fff;color:inherit;margin-bottom:22px;appearance:none}
+.swatches{display:none;gap:12px;margin-bottom:22px}.swatches i{width:40px;height:40px;border-radius:50%;box-shadow:inset 0 0 0 1px #0002}.swatches i:first-child{outline:2px solid #1e2a26;outline-offset:3px}
+.buy{display:flex;align-items:center;gap:20px}.buy .price{display:none;margin:0}.cart{font:600 16px "Avenir Next",Avenir,system-ui,sans-serif;border:0;border-radius:10px;padding:15px 26px;background:#1f5c4a;color:#fff;flex:1}
+.ship{display:none;margin-top:14px;font-size:15px;color:#1f5c4a;font-weight:500}
+dl{display:grid;grid-template-columns:auto 1fr;gap:8px 28px;margin:28px 0 0;padding-top:22px;border-top:1px solid #e3e8e4;font-size:15px}dt{color:#5b6a64}dd{margin:0}
+.price-by-button .info>.price{display:none}.price-by-button .buy .price{display:block}
+.swatch .swatches{display:flex}.swatch select{display:none}.shipping .ship{display:block}
+@media(max-width:700px){header{padding:16px 20px;gap:18px}header span:not(:last-child){display:none}main{grid-template-columns:1fr;gap:22px;padding:20px}h1{font-size:32px}.sticky .buy{position:fixed;left:0;right:0;bottom:0;padding:14px 20px;background:#fff;box-shadow:0 -1px 0 #e3e8e4}.sticky .buy .price{display:block}}
+</style>
+<header><b>Norrfell</b><span>Tents</span><span>Sleeping bags</span><span>Stoves</span><span>Cart (0)</span></header>
+<main><div class="photo"><svg viewBox="0 0 540 500" preserveAspectRatio="xMidYMid slice"><rect width="540" height="500" fill="#cfe3e4"/><circle cx="410" cy="110" r="38" fill="#fbf3d9"/><path d="M0 270 120 130l70 80 90-130 130 170 60-70 70 90v230H0z" fill="#9dbfbd"/><path d="M0 320 90 240l110 70 120-90 110 80 110-60v260H0z" fill="#6f9f97"/><path d="M0 380q150-50 290-22t250-14v156H0z" fill="#3f7565"/><path d="M270 205 95 425h350z" fill="#e8a33d"/><path d="M270 205 445 425h-95z" fill="#c9822a"/><path d="M270 205 215 425h110z" fill="#5a3714"/><path d="M270 205 215 425h38z" fill="#f5c06a"/><path d="M270 205v-16M95 425l-34 18M445 425l34 18" stroke="#5a3714" stroke-width="4" stroke-linecap="round"/><path d="M0 440q160-30 300-8t240-8v76H0z" fill="#2d5a4c"/></svg></div>
+<div class="info"><h1>Fjell 2</h1><p class="sub">Two-person tent for three seasons</p><p class="price">$420</p>
+<p class="text">Pitches in four minutes with one hand on the poles. The porch is deep enough to cook under when the rain arrives sideways.</p>
+<p class="label">Colour</p><select><option>Amber</option></select><div class="swatches"><i style="background:#e8a33d"></i><i style="background:#1f5c4a"></i><i style="background:#8a9aa6"></i></div>
+<div class="buy"><p class="price">$420</p><button class="cart">Add to cart</button></div><p class="ship">In stock. Leaves our workshop tomorrow.</p>
+<dl><dt>Weight</dt><dd>1.9 kg</dd><dt>Packed</dt><dd>42 × 14 cm</dd><dt>Waterproof</dt><dd>4,000 mm</dd></dl></div></main>
+<script>document.body.className=new URLSearchParams(location.search).get("show")||""</script></html>

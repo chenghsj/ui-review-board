@@ -1,0 +1,58 @@
+{
+  "title": "Norrfell product page",
+  "lang": "en",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "items": [
+    {
+      "id": "price-by-button",
+      "group": "Buying",
+      "kind": "Layout",
+      "title": "Put the price next to the button",
+      "summary": "The price sat above the description, far from where people decide. The description now starts higher.",
+      "path": "/",
+      "after": {
+        "path": "/?show=price-by-button"
+      }
+    },
+    {
+      "id": "swatch",
+      "group": "Buying",
+      "kind": "Layout",
+      "title": "Show the colours instead of a menu",
+      "summary": "All three are visible at once. More than eight would need a second row.",
+      "path": "/",
+      "after": {
+        "path": "/?show=swatch"
+      }
+    },
+    {
+      "id": "shipping",
+      "group": "Buying",
+      "kind": "Content",
+      "title": "Say when it ships",
+      "summary": "Answers the most common question before checkout. The text has to come from real stock data.",
+      "path": "/",
+      "after": {
+        "path": "/?show=shipping"
+      }
+    },
+    {
+      "id": "sticky",
+      "group": "Phone",
+      "kind": "Fix",
+      "title": "Keep the button in view",
+      "summary": "On a phone the button was below the first screen. It now stays at the bottom, and covers a strip of the page.",
+      "path": "/",
+      "after": {
+        "path": "/?show=sticky"
+      },
+      "viewport": {
+        "width": 390,
+        "height": 700
+      }
+    }
+  ]
+}
