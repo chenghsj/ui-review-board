@@ -14,8 +14,12 @@ what they choose. Needs Node 22+ and Chrome, Edge or Chromium; nothing to instal
 `~/.cache/ui-review/<name>`, or another that is kept when the machine restarts. Not a temporary
 folder, even where that is the only place a sandbox lets you write without asking: the review's
 worktrees, its notes and the user's choices are in it. `<name>` is a short name you choose for the
-review, such as `shop-checkout`. Make the folder above with `mkdir -p`, as it may not exist yet,
-and `REVIEW` with plain `mkdir`: if that fails, an earlier review has the name, so choose another.
+review, such as `shop-checkout`. Make it before the worktrees, in two steps:
+
+```sh
+mkdir -p ~/.cache/ui-review       # the parent folder, which may not exist yet
+mkdir ~/.cache/ui-review/<name>   # no -p: if it exists, an earlier review has that name, so choose another
+```
 
 Other reviews may be running at the same time, in this repository too, so share nothing with them:
 no fixed ports, and no branch, ref or folder without `<name>` in it.
@@ -129,8 +133,11 @@ Then **open the images in `REVIEW/shots/` and look at them.** Check that the cha
 nothing is cut off, and that both sides show the same state. Fix any `FAIL`, `SAME`, `page error` or
 `note` line first.
 
-To picture something that is not an item, such as the page with everything taken together, give
-`capture.mjs` another folder with a `review.json` of its own, such as `REVIEW/final`.
+To picture something that is not an item, such as the page with everything taken together, check
+that out in `REVIEW/after` and give `capture.mjs` another folder with a `review.json` of its own,
+such as `REVIEW/final`. That file is written like the main one, but needs no more than `after`
+and `items` with an `id` and a `title` each. Run it with `--side after`, or it tries to take a
+"before" as well. The pictures are in `REVIEW/final/shots/`.
 
 ## 4. Hand over the board
 
@@ -164,11 +171,13 @@ screenshot with the numbered marks drawn on it. `side` says which picture was ma
 `w`, `h` are CSS pixels from its top left corner (`w` and `h` are 0 for a point). A mark may ask for
 something unrelated to the item; then make it a new item rather than widening this one.
 
-A note or mark on a taken item is a request too. On a skipped item, ask if it is unclear whether it
-is a reason or a request. When you report back, answer each request by its item and number. If
-any item went back or was added, tell the user the board has a new round and to reload it (the
-address is the same unless the board had to be started again), then wait again. Their other
-choices are kept and can still change, and nothing counts until they send again.
+A note or mark on a taken item is a request too: revise it as for `needs-work`. On a skipped item,
+ask if it is unclear whether it is a reason or a request. When you report back, answer each
+request by its item and number. If you revised or added any item, the board has a new round once
+`review.json` has every new `round` and item. Only then wait again, as in section 4: before
+that, `wait` would end at once with the choices sent earlier. Tell the user to reload the board
+(the address is the same unless the board had to be started again). Their other choices are kept
+and can still change, and nothing counts until they send again.
 
 Merging into the user's own branch needs their go-ahead. If that branch has moved since the base
 commit, rebase the review branch onto it first, then run the checks and look at the page with
@@ -178,5 +187,7 @@ is clean and on that branch.
 
 When the review is over, stop the servers (`node SKILL/scripts/detach.mjs --stop REVIEW/logs`) and
 remove what you made: the worktrees, the review branch and the refs under `refs/ui-review/<name>/`.
-Leave the rest of `REVIEW` as the record, with its notes saying that it is over, and tell the user
-where it is.
+`git worktree remove` takes ignored files with it, such as the `.env` you copied and the installed
+packages, so leave those there. If it refuses, something else in the worktree is changed or new:
+look at what before you force it. Leave the rest of `REVIEW` as the record, with its notes saying
+that it is over, and tell the user where it is.
