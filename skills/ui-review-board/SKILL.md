@@ -28,7 +28,8 @@ Skip this when the user has already said exactly what to change.
 
 ## 1. Make each change separable
 
-- Work in a separate worktree, never in the user's checkout. Keep an unchanged copy running as "before".
+- Work in a separate worktree on a new branch, the review branch, never in the user's checkout. Keep an
+  unchanged copy running as "before".
 - One commit per item, each made directly on the base commit rather than on the previous item, so
   that skipping one never drags another along. Keep a ref to each: `git update-ref refs/ui-review/<id> <commit>`.
 - Typecheck and lint every commit alone, and all of them cherry-picked together (of alternatives, one at a time).
@@ -68,9 +69,10 @@ Write `REVIEW/review.json`:
 - `clip`: CSS selector to crop to (`pad` adds a margin, 16 by default). Without it, the visible window.
   `fullPage: true` takes the whole page.
 - `steps`, in order: `click`, `hover`, `focus`, `scroll` (selector or y), `wait` (selector or ms),
-  `type` (text), `key` (`"Escape"`), `eval` (JavaScript).
+  `type` (text), `key` (`"Escape"`, `"Backspace"`, `"ArrowDown"`, or one character), `eval` (JavaScript).
 - `oneOf`: any name shared by items that are alternatives, e.g. `"oneOf": "favicon"`. Taking one skips the others.
-- Also per item: `viewport`, `colorScheme` (`"dark"`), `localStorage` (object), `settle` (ms).
+- Also per item: `viewport`, `colorScheme` (`"dark"`), `localStorage` (object; values that are not
+  strings are stored as JSON), `settle` (ms).
 - `before` / `after` objects on an item override any of these for one side, e.g. when a selector changed.
 
 Order items by importance. Say the downside in the summary; the user cannot see it in a picture.
@@ -83,8 +85,9 @@ node SKILL/scripts/capture.mjs REVIEW --side before
 node SKILL/scripts/capture.mjs REVIEW --side after --only <id>
 ```
 
-Then **open the images and look at them.** Check that the change is visible, that nothing is cut off,
-and that both sides show the same state. Fix any `FAIL`, `SAME` or `page error` line first.
+Then **open the images in `REVIEW/shots/` and look at them.** Check that the change is visible, that
+nothing is cut off, and that both sides show the same state. Fix any `FAIL`, `SAME`, `page error` or
+`note` line first.
 
 ## 4. Hand over the board
 
@@ -113,8 +116,9 @@ screenshot with the numbered marks drawn on it. `side` says which picture was ma
 something unrelated to the item; then make it a new item rather than widening this one.
 
 A note or mark on a taken item is a request too. On a skipped item, ask if it is unclear whether it
-is a reason or a request. When you report back, answer each request by its number. Typecheck and lint the result. If any item went back, tell
-the user the board has a new round and to reload it, then wait again.
+is a reason or a request. When you report back, answer each request by its number. Typecheck and
+lint the result. If any item went back or was added, tell the user the board has a new round and to
+reload it, then wait again: what they sent before no longer counts.
 
 Merging into the user's own branch needs their go-ahead. When the review is over, stop the servers
 and remove the worktrees and `refs/ui-review/*` you made.

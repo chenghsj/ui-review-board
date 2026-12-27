@@ -102,14 +102,14 @@ async function launch() {
   }
 }
 
-const KEYS = { Enter: 13, Tab: 9, Escape: 27, Space: 32, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39 }
+const KEYS = { Enter: 13, Tab: 9, Escape: 27, Space: 32, Backspace: 8, Delete: 46, Home: 36, End: 35, PageUp: 33, PageDown: 34, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39 }
 
 async function shoot(browser, item, side) {
   const shot = { ...item, ...item[side] }
   const url = new URL(shot.path ?? "", shot.url ?? review[side]).href
   const { width, height } = { width: 1280, height: 800, ...review.viewport, ...shot.viewport }
   const { browserContextId } = await browser.send("Target.createBrowserContext")
-  const errors = []
+  const errors = [], notes = []
   let listener
   try {
     const { targetId } = await browser.send("Target.createTarget", { url: "about:blank", browserContextId })
@@ -143,22 +143,28 @@ async function shoot(browser, item, side) {
         const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
     }
     const mouse = (type, at, extra) => send("Input.dispatchMouseEvent", { type, ...at, ...extra })
+    /** What the pointer was last put on. It has to be there still when the picture is taken. */
+    let pointed
     const steps = {
       click: async (selector) => {
         const at = await point(selector)
+        pointed = selector
         await mouse("mouseMoved", at)
         await mouse("mousePressed", at, { button: "left", clickCount: 1 })
         await mouse("mouseReleased", at, { button: "left", clickCount: 1 })
       },
-      hover: async (selector) => mouse("mouseMoved", await point(selector)),
+      hover: async (selector) => { await mouse("mouseMoved", await point(selector)); pointed = selector },
       focus: async (selector) => { await point(selector); await evaluate(`${find(selector)}.focus({ focusVisible: true })`) },
       type: (text) => send("Input.insertText", { text }),
       key: async (key) => {
-        const params = { key: key === "Space" ? " " : key, code: key, windowsVirtualKeyCode: KEYS[key] ?? key.toUpperCase().charCodeAt(0) }
+        if (!KEYS[key] && key.length !== 1) throw new Error(`Unknown key "${key}": use one character or ${Object.keys(KEYS).join(", ")}`)
+        const code = KEYS[key] ? key : /[a-z]/i.test(key) ? `Key${key.toUpperCase()}` : /\d/.test(key) ? `Digit${key}` : ""
+        const params = { key: key === "Space" ? " " : key, code, windowsVirtualKeyCode: KEYS[key] ?? key.toUpperCase().charCodeAt(0) }
         await send("Input.dispatchKeyEvent", { type: key === "Enter" ? "keyDown" : "rawKeyDown", ...params, ...(key === "Enter" && { text: "\r" }) })
         await send("Input.dispatchKeyEvent", { type: "keyUp", ...params })
       },
-      scroll: (to) => typeof to === "number" ? evaluate(`scrollTo({ top: ${to}, behavior: "instant" })`) : point(to),
+      // Scrolling on purpose takes the page away from under the pointer, as it would for a person.
+      scroll: (to) => { pointed = null; return typeof to === "number" ? evaluate(`scrollTo({ top: ${to}, behavior: "instant" })`) : point(to) },
       wait: (what) => typeof what === "number" ? sleep(what) : until(`!!${find(what)}`, what),
       eval: evaluate,
     }
@@ -173,7 +179,8 @@ async function shoot(browser, item, side) {
     ] })
     if (shot.localStorage) {
       const source = Object.entries(shot.localStorage)
-        .map(([key, value]) => `localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(value)})`).join(";")
+        // Anything but a string is stored as JSON, which is how pages keep objects there.
+        .map(([key, value]) => `localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(typeof value === "string" ? value : JSON.stringify(value))})`).join(";")
       await send("Page.addScriptToEvaluateOnNewDocument", { source: `try { ${source} } catch {}` })
     }
     const { errorText } = await send("Page.navigate", { url })
@@ -199,15 +206,6 @@ async function shoot(browser, item, side) {
       await steps[name](value)
     }
 
-    if (shot.clip) await point(shot.clip)
-    await evaluate(settle)
-    await sleep(shot.settle ?? 250)
-
-    if (shot.fullPage) {
-      // Lazy images load only once they have been near the viewport.
-      await evaluate(`(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight) { scrollTo({ top: y, behavior: "instant" }); await new Promise((r) => setTimeout(r, 80)) }
-        scrollTo({ top: 0, behavior: "instant" }); await Promise.all([...document.images].map((i) => i.decode().catch(() => {}))) })()`)
-    }
     const pad = shot.pad ?? 16
     const measure = () => evaluate(shot.fullPage
       ? "({ x: 0, y: 0, width: document.documentElement.scrollWidth, height: Math.min(document.documentElement.scrollHeight, 8000) })"
@@ -216,8 +214,28 @@ async function shoot(browser, item, side) {
           return { x: x + scrollX, y: y + scrollY, width: Math.min(${width}, r.right + ${pad}) - x, height: r.bottom + ${pad} - y,
             fits: y >= 0 && r.bottom + ${pad} <= innerHeight } })()`
         : `({ x: scrollX, y: scrollY, width: ${width}, height: ${height}, fits: true })`)
+    if (shot.clip) {
+      await until(`!!${find(shot.clip)}`, shot.clip)
+      // Only when part of it is out of view: the steps have put the page where it should be.
+      if (!(await measure()).fits) await point(shot.clip)
+    }
+    await evaluate(settle)
+    await sleep(shot.settle ?? 250)
+
+    if (shot.fullPage) {
+      // Lazy images load only once they have been near the viewport.
+      await evaluate(`(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight) { scrollTo({ top: y, behavior: "instant" }); await new Promise((r) => setTimeout(r, 80)) }
+        scrollTo({ top: 0, behavior: "instant" }); await Promise.all([...document.images].map((i) => i.decode().catch(() => {}))) })()`)
+    }
     // Chrome sometimes shifts pictures that reach beyond the viewport of a scrolled page, so scroll back for those.
     if (!(await measure()).fits) await evaluate('scrollTo({ top: 0, behavior: "instant" })')
+    // Any scrolling above moved the page under the pointer, which ends a hover.
+    if (pointed) {
+      const at = await evaluate(`(() => { const r = ${find(pointed)}?.getBoundingClientRect(); if (!r) return null
+        const x = r.x + r.width / 2, y = r.y + r.height / 2; return { x, y, seen: x >= 0 && x < innerWidth && y >= 0 && y < innerHeight } })()`)
+      if (at?.seen) await mouse("mouseMoved", { x: at.x, y: at.y })
+      else if (at) notes.push(`the pointer is not on ${pointed} in this picture, because that is outside the window; use a taller viewport or a smaller clip`)
+    }
     // A late font, image or hot reload can move the page between measuring and the picture, which would crop the wrong area.
     let clip, data
     for (let attempt = 0, moved = true; moved; attempt++) {
@@ -233,7 +251,7 @@ async function shoot(browser, item, side) {
     }
     const file = `shots/${item.id}-${side}.png`
     writeFileSync(join(dir, file), Buffer.from(data, "base64"))
-    return { file, width: Math.round(clip.width), height: Math.round(clip.height), viewport: { width, height }, errors }
+    return { file, width: Math.round(clip.width), height: Math.round(clip.height), viewport: { width, height }, errors, notes }
   } finally {
     if (listener) browser.listeners.delete(listener)
     await browser.send("Target.disposeBrowserContext", { browserContextId }).catch(() => {})
@@ -245,6 +263,8 @@ const manifestPath = join(dir, "shots.json")
 /** What this run took: [id, side, shot], without a shot where it failed. */
 const taken = []
 const browser = await launch()
+// Stopping the script must not leave the browser and its profile behind.
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.once(signal, () => browser.close().finally(() => process.exit(1)))
 let failed = 0
 const jobs = review.items
   .filter((item) => !only || only.includes(item.id))
@@ -266,6 +286,7 @@ async function work() {
       taken.push([item.id, side, { ...shot, at: Date.now() }])
       console.log(`ok    ${item.id} ${side}  ${shot.width}x${shot.height}`)
       for (const error of shot.errors) console.log(`      page error: ${error}`)
+      for (const note of shot.notes) console.log(`      note: ${note}`)
     } catch (error) {
       failed++
       taken.push([item.id, side])

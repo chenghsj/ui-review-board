@@ -10,7 +10,8 @@ export function loadReview(dir) {
   if (!Array.isArray(review.items) || !review.items.length) throw new Error("review.json needs a non-empty items array")
   const seen = new Set()
   for (const item of review.items) {
-    if (!/^[A-Za-z0-9_-]+$/.test(item.id ?? "")) throw new Error(`Bad item id ${JSON.stringify(item.id)}: use letters, digits, - and _`)
+    // Not a name every object has, such as "constructor": the id is used as a key.
+    if (typeof item.id !== "string" || !/^[A-Za-z0-9_-]+$/.test(item.id) || item.id in {}) throw new Error(`Bad item id ${JSON.stringify(item.id)}: use a string of letters, digits, - and _`)
     if (seen.has(item.id)) throw new Error(`Duplicate item id ${item.id}`)
     seen.add(item.id)
     if (!item.title) throw new Error(`${item.id} needs a title`)
@@ -21,8 +22,15 @@ export function loadReview(dir) {
 
 const decisionsPath = (dir) => join(dir, "decisions.json")
 
+/** Each item's round, by id. Choices are sent for these, and count only as long as they stay the same. */
+export const rounds = (review) => Object.fromEntries(review.items.map((item) => [item.id, item.round ?? 1]))
+
 export function loadDecisions(dir) {
-  return existsSync(decisionsPath(dir)) ? JSON.parse(readFileSync(decisionsPath(dir), "utf8")) : { submittedAt: null, items: {} }
+  const decisions = existsSync(decisionsPath(dir)) ? JSON.parse(readFileSync(decisionsPath(dir), "utf8")) : { submittedAt: null, items: {} }
+  // What was sent before an item got a new round, or before one was added, says nothing about it.
+  const { submittedRounds: sent } = decisions
+  if (sent && Object.entries(rounds(loadReview(dir))).some(([id, round]) => sent[id] !== round)) decisions.submittedAt = null
+  return decisions
 }
 
 export function saveDecisions(dir, decisions) {

@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
 import { join, resolve } from "node:path"
-import { choices, loadDecisions, loadReview, markedPath, saveDecisions, sides, summarize, validMarks } from "./review.mjs"
+import { choices, loadDecisions, loadReview, markedPath, rounds, saveDecisions, sides, summarize, validMarks } from "./review.mjs"
 
 const args = process.argv.slice(2)
 const flag = (name) => {
@@ -30,7 +30,7 @@ loadReview(dir)
 if (command === "status") {
   console.log(JSON.stringify(summarize(dir), null, 2))
 } else if (command === "wait") {
-  // Only a send that happens after this starts counts, unless one is already waiting to be read.
+  // A send that is already there counts too, unless it was for an earlier round: see loadDecisions.
   const end = timeout ? Date.now() + timeout * 1000 : Infinity
   while (!summarize(dir).submittedAt) {
     if (Date.now() > end) {
@@ -95,12 +95,19 @@ if (command === "status") {
           return json(200, {})
         }
         const decisions = loadDecisions(dir)
+        const review = loadReview(dir)
+        const sent = JSON.parse(body)
+        // A page opened before the review changed shows old pictures, so what is chosen there is not about the new ones.
+        const changed = () => json(409, { error: "The review has changed. Reload the board." })
         if (path === "submit") {
+          if (sent.rounds && JSON.stringify(sent.rounds) !== JSON.stringify(rounds(review))) return changed()
           decisions.submittedAt = new Date().toISOString()
+          decisions.submittedRounds = rounds(review)
         } else {
-          const { id, choice, note, marks } = JSON.parse(body)
-          const item = loadReview(dir).items.find((candidate) => candidate.id === id)
+          const { id, choice, note, marks, round } = sent
+          const item = review.items.find((candidate) => candidate.id === id)
           if (!item || (choice !== null && !choices.includes(choice)) || typeof note !== "string" || !validMarks(marks)) return json(400, { error: "Bad choice" })
+          if (round !== undefined && round !== (item.round ?? 1)) return changed()
           decisions.items[id] = { choice, note, marks, round: item.round ?? 1, at: new Date().toISOString() }
           decisions.submittedAt = null
           // Drawn again when the choices are sent; an old one would show the wrong marks.
