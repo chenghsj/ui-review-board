@@ -5,7 +5,7 @@ everything a user needs has to be inside it. `README.md` and `docs/` are for the
 
 - `SKILL.md`: what the agent is told to do.
 - `scripts/capture.mjs`: takes the pictures. `scripts/board.mjs`: serves the board and reports the choices.
-  `scripts/review.mjs`: what both share. `scripts/detach.mjs`: keeps a server running after the agent's turn.
+  `scripts/review.mjs`: what both share. `scripts/detach.mjs`: keeps a server running after the agent's turn, and records it so that any session can list or stop it.
 - `assets/board.html`: the whole board in one file.
 
 ## Rules

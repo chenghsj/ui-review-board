@@ -49,6 +49,8 @@ The board is in English or Traditional Chinese, and follows your light or dark t
 
 The agent is told to follow your project's existing style, and to ask before merging into your branch.
 
+A review outlasts the session that began it. If that session ends, ask another agent to take over: it finds the review, restarts what has stopped, and carries on from your choices.
+
 The board runs only on `127.0.0.1`, behind a random address, and the scripts upload nothing. Your agent does read the screenshots, so they are handled like anything else you show it.
 
 ## Limits

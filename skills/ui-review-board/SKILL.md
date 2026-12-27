@@ -15,10 +15,23 @@ what they choose. Needs Node 22+ and Chrome, Edge or Chromium; nothing to instal
 the review, such as `shop-checkout`.
 
 Other reviews may be running at the same time, in this repository too, so share nothing with them:
-no fixed ports, and no branch, ref or folder without `<name>` in it. Keep `REVIEW/notes.md` current
-with the user's branch and base commit, your worktrees, how each server was started and its process
-id, and what is left to do: another session may have to finish or clean up. To take over a review,
-find its folder with `git worktree list` and read the notes.
+no fixed ports, and no branch, ref or folder without `<name>` in it.
+
+Another session may have to finish this review or clean up after it, so keep `REVIEW/notes.md`
+current. Its first lines say where the review stands and what is left to do: change them as that
+changes, rather than adding below. Then the user's branch and base commit, your worktrees, and
+whatever cost you a failed command, such as where `node` is.
+
+To take over a review, find its folder with `git worktree list` and read the notes. Then:
+
+```sh
+node SKILL/scripts/detach.mjs --list REVIEW/logs   # each server: running or not, and how it was started
+node SKILL/scripts/board.mjs status REVIEW         # what the user has chosen so far
+```
+
+"running" can be trusted: a program that was since given the same id does not count. Start again
+any server that is not running, with the command and in the folder shown. Its address may have
+changed: read it from the log, then correct `review.json`, or give the user the board's new URL.
 
 ## Before proposing changes
 
@@ -49,9 +62,11 @@ Skip this when the user has already said exactly what to change.
   cherry-picked together; where items are alternatives, once with each.
 - Start a dev server in each worktree, on a port that is free, with
   `node SKILL/scripts/detach.mjs REVIEW/logs/after.log <command>` run in that worktree. It keeps
-  the server up after your turn ends, which later rounds need, and prints the process id to stop it
-  by. Read the address from the log once it is there: a server whose port is taken may move to another, and the
-  pictures would then be of someone else's page.
+  the server up after your turn ends, which later rounds need, and records it next to the log, so
+  that any session can list it, stop it or start it again. Only the command is recorded: give the
+  port and other settings there (`env PORT=5392 npm run dev`), not in your shell's environment.
+  Read the address from the log once it is there: a server whose port is taken may move to
+  another, and the pictures would then be of someone else's page.
 
 To compare options A and B, make one item per option with the same "before", list them next to
 each other, and give them all the same `oneOf` name, so that only one can be taken.
@@ -108,6 +123,9 @@ Then **open the images in `REVIEW/shots/` and look at them.** Check that the cha
 nothing is cut off, and that both sides show the same state. Fix any `FAIL`, `SAME`, `page error` or
 `note` line first.
 
+To picture something that is not an item, such as the page with everything taken together, give
+`capture.mjs` another folder with a `review.json` of its own, such as `REVIEW/final`.
+
 ## 4. Hand over the board
 
 ```sh
@@ -124,8 +142,8 @@ when they have sent, then run `board.mjs status REVIEW`. Never make or guess a c
 
 - `needs-work`: check out its commit in `REVIEW/after`, change it as the note and marks say, and
   amend. Update its ref, its `commit` and, where it no longer fits, its `summary`. Add 1 to its
-  `round` (starts at 1), take its "after" picture again and look at it. The new round clears the
-  old choice and marks, and shows what was asked.
+  `round` (an item without one is at round 1, so give it 2), take its "after" picture again and
+  look at it. The new round clears the old choice and marks, and shows what was asked.
 - `take`: once nothing needs work, cherry-pick the taken commits onto the review branch: a new
   branch `ui-review/<name>` at the base commit, checked out in `REVIEW/after`. Run the project's
   checks on it.
@@ -140,9 +158,9 @@ something unrelated to the item; then make it a new item rather than widening th
 
 A note or mark on a taken item is a request too. On a skipped item, ask if it is unclear whether it
 is a reason or a request. When you report back, answer each request by its item and number. If
-any item went back or was added, tell the user the board has a new round at the same address and
-to reload it, then wait again. Their other choices are kept and can still change, and nothing
-counts until they send again.
+any item went back or was added, tell the user the board has a new round and to reload it (the
+address is the same unless the board had to be started again), then wait again. Their other
+choices are kept and can still change, and nothing counts until they send again.
 
 Merging into the user's own branch needs their go-ahead. If that branch has moved since the base
 commit, rebase the review branch onto it first, then run the checks and look at the page with
@@ -150,7 +168,7 @@ everything together; ask if the rebase conflicts. Uncommitted changes there are 
 commit or put aside. The merge is the one thing you do in their checkout: a fast-forward, once it
 is clean and on that branch.
 
-When the review is over, stop the servers (`node SKILL/scripts/detach.mjs --stop <id> …`) and
+When the review is over, stop the servers (`node SKILL/scripts/detach.mjs --stop REVIEW/logs`) and
 remove what you made: the worktrees, the review branch and the refs under `refs/ui-review/<name>/`.
 Leave the rest of `REVIEW` as the record, with its notes saying that it is over, and tell the user
 where it is.
