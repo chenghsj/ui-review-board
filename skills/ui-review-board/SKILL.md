@@ -13,13 +13,19 @@ what they choose. Needs Node 22+ and Chrome, Edge or Chromium; nothing to instal
 `SKILL` below is this file's folder. `REVIEW` is a new folder for this review outside the project:
 `~/.cache/ui-review/<name>`, or another that is kept when the machine restarts. Not a temporary
 folder, even where that is the only place a sandbox lets you write without asking: the review's
-worktrees, its notes and the user's choices are in it. `<name>` is a short name you choose for the
-review, such as `shop-checkout`. Make it before the worktrees, in two steps:
+worktrees, its notes and the user's choices are in it. `<name>` is the name the user asked for,
+or a short one you choose, such as `shop-checkout`. Make the folder before the worktrees, in two
+steps:
 
 ```sh
 mkdir -p ~/.cache/ui-review       # the parent folder, which may not exist yet
-mkdir ~/.cache/ui-review/<name>   # no -p: if it exists, an earlier review has that name, so choose another
+mkdir ~/.cache/ui-review/<name>   # no -p, so that an existing folder makes it fail
 ```
+
+If the second says that the folder exists, and you did not make it in this session, an earlier
+review has that name: leave that folder untouched, choose another name, and tell the user which
+if the name was theirs. If you did make it, in a step that then failed further on, carry on in
+it and run only what failed.
 
 Other reviews may be running at the same time, in this repository too, so share nothing with them:
 no fixed ports, and no branch, ref or folder without `<name>` in it.
