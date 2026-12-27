@@ -10,8 +10,15 @@ compatibility: Requires Node.js 22+, git, and Chrome, Edge or Chromium. Tested o
 The user judges pictures, one change at a time. You make the changes, take the pictures, and act on
 what they choose. Needs Node 22+ and Chrome, Edge or Chromium; nothing to install.
 
-`SKILL` below is this file's folder. `REVIEW` is a folder for this review, outside the project's
-tracked files.
+`SKILL` below is this file's folder. `REVIEW` is a new folder for this review outside the project:
+`~/.cache/ui-review/<name>`, or anywhere else you can write. `<name>` is a short name you choose for
+the review, such as `shop-checkout`.
+
+Other reviews may be running at the same time, in this repository too, so share nothing with them:
+no fixed ports, and no branch, ref or folder without `<name>` in it. Keep `REVIEW/notes.md` current
+with the user's branch and base commit, your worktrees, how each server was started and its process
+id, and what is left to do: another session may have to finish or clean up. To take over a review,
+find its folder with `git worktree list` and read the notes.
 
 ## Before proposing changes
 
@@ -28,15 +35,26 @@ Skip this when the user has already said exactly what to change.
 
 ## 1. Make each change separable
 
-- Work in a separate worktree on a new branch, the review branch, never in the user's checkout. Keep an
-  unchanged copy running as "before".
-- One commit per item, each made directly on the base commit rather than on the previous item, so
-  that skipping one never drags another along. Keep a ref to each: `git update-ref refs/ui-review/<id> <commit>`.
-- Typecheck and lint every commit alone, and all of them cherry-picked together (of alternatives, one at a time).
-- Start both dev servers on fixed ports.
+- If the user's checkout has uncommitted changes, tell them and carry on: the review begins at the
+  last commit and will not show them.
+- Never work in the user's checkout. Add two worktrees at the base commit, both detached:
+  `REVIEW/before`, which stays as it is, and `REVIEW/after`, where you work.
+- A new worktree has no installed packages, and none of the untracked files the app needs, such as
+  `.env` (`git status --ignored` in the user's checkout lists them). Install, and copy those.
+- One commit per item, each made directly on the base commit rather than on the previous item
+  (detach at the base again first), so that skipping one never drags another along. Its message
+  ends up in the user's history, so write it as this project writes them. Keep a ref to each:
+  `git update-ref refs/ui-review/<name>/<id> <commit>`.
+- Run the project's checks, such as typecheck and lint, on every commit alone and on all of them
+  cherry-picked together; where items are alternatives, once with each.
+- Start a dev server in each worktree, on a port that is free, with
+  `node SKILL/scripts/detach.mjs REVIEW/logs/after.log <command>` run in that worktree. It keeps
+  the server up after your turn ends, which later rounds need, and prints the process id to stop it
+  by. Read the address from the log once it is there: a server whose port is taken may move to another, and the
+  pictures would then be of someone else's page.
 
-To compare options A and B, make one item per option with the same "before", and give them all the
-same `oneOf` name, so that only one can be taken.
+To compare options A and B, make one item per option with the same "before", list them next to
+each other, and give them all the same `oneOf` name, so that only one can be taken.
 
 ## 2. Describe the items
 
@@ -66,6 +84,7 @@ Write `REVIEW/review.json`:
 ```
 
 - `lang`: the board's own language, `zh-…` or `en`. Write titles and summaries in the user's language.
+- `group`: a heading in the list, for items next to each other. `kind`: one word shown with the item, such as `Fix`.
 - `clip`: CSS selector to crop to (`pad` adds a margin, 16 by default). Without it, the visible window.
   `fullPage: true` takes the whole page.
 - `steps`, in order: `click`, `hover`, `focus`, `scroll` (selector or y), `wait` (selector or ms),
@@ -92,21 +111,25 @@ nothing is cut off, and that both sides show the same state. Fix any `FAIL`, `SA
 ## 4. Hand over the board
 
 ```sh
-node SKILL/scripts/board.mjs serve REVIEW --port 5390    # keep running in the background
-node SKILL/scripts/board.mjs wait REVIEW                 # exits with the choices once they are sent
+node SKILL/scripts/detach.mjs REVIEW/logs/board.log node SKILL/scripts/board.mjs serve REVIEW   # the URL is in the log
+node SKILL/scripts/board.mjs wait REVIEW   # exits with the choices once they are sent
 ```
 
-Give the user the printed URL; it works only on this machine. Tell them they can click or drag on a
-picture to mark a spot and write what they want there. Run `wait` in the background if your
-harness wakes you when a command ends; otherwise ask the user to tell you when they have sent, then
-run `board.mjs status REVIEW`. Never make or guess a choice for them.
+Give the user the URL; it works only on this machine, and only while the board runs. Tell them
+they can click or drag on a picture to mark a spot and write what they want there. Run `wait` in
+the background if your harness wakes you when a command ends; otherwise ask the user to tell you
+when they have sent, then run `board.mjs status REVIEW`. Never make or guess a choice for them.
 
 ## 5. Act on the choices
 
-- `take`: cherry-pick its commit onto the review branch.
+- `needs-work`: check out its commit in `REVIEW/after`, change it as the note and marks say, and
+  amend. Update its ref, its `commit` and, where it no longer fits, its `summary`. Add 1 to its
+  `round` (starts at 1), take its "after" picture again and look at it. The new round clears the
+  old choice and marks, and shows what was asked.
+- `take`: once nothing needs work, cherry-pick the taken commits onto the review branch: a new
+  branch `ui-review/<name>` at the base commit, checked out in `REVIEW/after`. Run the project's
+  checks on it.
 - `skip`: leave it out.
-- `needs-work`: change it as the note and marks say, amend its commit, update `commit`, add 1 to the item's
-  `round` (starts at 1), and capture it again. The new round clears the old choice and marks, and shows what was asked.
 - One of a `oneOf` set taken and another `needs-work`: revise that one first and let the user compare again.
 - `null`: not decided. Ask; do not treat it as a take or a skip.
 
@@ -116,9 +139,18 @@ screenshot with the numbered marks drawn on it. `side` says which picture was ma
 something unrelated to the item; then make it a new item rather than widening this one.
 
 A note or mark on a taken item is a request too. On a skipped item, ask if it is unclear whether it
-is a reason or a request. When you report back, answer each request by its number. Typecheck and
-lint the result. If any item went back or was added, tell the user the board has a new round and to
-reload it, then wait again: what they sent before no longer counts.
+is a reason or a request. When you report back, answer each request by its item and number. If
+any item went back or was added, tell the user the board has a new round at the same address and
+to reload it, then wait again. Their other choices are kept and can still change, and nothing
+counts until they send again.
 
-Merging into the user's own branch needs their go-ahead. When the review is over, stop the servers
-and remove the worktrees and `refs/ui-review/*` you made.
+Merging into the user's own branch needs their go-ahead. If that branch has moved since the base
+commit, rebase the review branch onto it first, then run the checks and look at the page with
+everything together; ask if the rebase conflicts. Uncommitted changes there are the user's to
+commit or put aside. The merge is the one thing you do in their checkout: a fast-forward, once it
+is clean and on that branch.
+
+When the review is over, stop the servers (`node SKILL/scripts/detach.mjs --stop <id> …`) and
+remove what you made: the worktrees, the review branch and the refs under `refs/ui-review/<name>/`.
+Leave the rest of `REVIEW` as the record, with its notes saying that it is over, and tell the user
+where it is.
