@@ -104,7 +104,7 @@ Write `REVIEW/review.json`:
       "group": "Settings",
       "kind": "Fix",
       "title": "Keep the save button in view",
-      "summary": "What was wrong, what changed, and any cost of taking it.",
+      "summary": "What changed, in one sentence. Cost: what taking it costs.",
       "commit": "<sha>",
       "path": "/settings",
       "clip": "#settings-form",
@@ -125,7 +125,10 @@ Write `REVIEW/review.json`:
   strings are stored as JSON), `settle` (ms).
 - `before` / `after` objects on an item override any of these for one side, e.g. when a selector changed.
 
-Order items by importance. Say the downside in the summary; the user cannot see it in a picture.
+Order items by importance. The user reads each `summary` at a glance, beside the pictures, so
+keep it to two short sentences. The first says what changed. The second begins with "Cost:", in
+the user's language, and says what the user gives up by taking it. If they give up nothing,
+leave the second out.
 
 ## 3. Take the pictures
 
@@ -162,9 +165,9 @@ they have sent, then run `board.mjs status REVIEW`. Never make or guess a choice
 
 - `needs-work`: check out its commit in `REVIEW/after`, change it as the note and marks say, and
   amend. Take its "after" picture again and look at it. Update its ref, its `commit` and, where
-  it no longer fits, its `summary`. Last, add 1 to its `round` (an item without one is at round
-  1, so give it 2): that clears the old choice and marks and shows what was asked, so the new
-  picture has to be there first.
+  they no longer fit, its `title` and `summary`. Last, add 1 to its `round` (an item without one
+  is at round 1, so give it 2): that clears the old choice and marks and shows what was asked, so
+  the new picture has to be there first.
 - `take`: once nothing needs work, cherry-pick the taken commits onto the review branch: a new
   branch `ui-review/<name>` at the base commit, checked out in `REVIEW/after`. Run the project's
   checks on it.

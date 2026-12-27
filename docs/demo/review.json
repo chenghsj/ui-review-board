@@ -11,7 +11,7 @@
       "group": "Buying",
       "kind": "Layout",
       "title": "Put the price next to the button",
-      "summary": "The price sat above the description, far from where people decide. The description now starts higher.",
+      "summary": "The price moves beside the button, where people decide. Cost: it now comes after the description.",
       "path": "/",
       "after": {
         "path": "/?show=price-by-button"
@@ -22,7 +22,7 @@
       "group": "Buying",
       "kind": "Layout",
       "title": "Show the colours instead of a menu",
-      "summary": "All three are visible at once. More than eight would need a second row.",
+      "summary": "All three colours are visible at once. Cost: more than eight would need a second row.",
       "path": "/",
       "after": {
         "path": "/?show=swatch"
@@ -33,7 +33,7 @@
       "group": "Buying",
       "kind": "Content",
       "title": "Say when it ships",
-      "summary": "Answers the most common question before checkout. The text has to come from real stock data.",
+      "summary": "A line under the button says when it ships. Cost: the text has to come from real stock data.",
       "path": "/",
       "after": {
         "path": "/?show=shipping"
@@ -44,7 +44,7 @@
       "group": "Phone",
       "kind": "Fix",
       "title": "Keep the button in view",
-      "summary": "On a phone the button was below the first screen. It now stays at the bottom, and covers a strip of the page.",
+      "summary": "On a phone the button stays at the bottom of the screen. Cost: it covers a strip of the page.",
       "path": "/",
       "after": {
         "path": "/?show=sticky"
