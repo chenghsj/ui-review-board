@@ -1,6 +1,8 @@
 ---
 name: ui-review-board
 description: Shows UI changes as before/after screenshots on a local review board, where the user takes, skips or sends back each one, marks requests on the pictures, then applies those choices. Use when the user wants to review, compare or pick UI changes visually ("before/after", "讓我逐項選", "UI review", "介面檢查", "做 A/B 版讓我挑"), or asks for a round of UI improvements they want to approve one by one. Not for a written critique with no pictures.
+license: MIT
+compatibility: Requires Node.js 22+, git, and Chrome, Edge or Chromium. Tested on macOS.
 ---
 
 # UI review board
