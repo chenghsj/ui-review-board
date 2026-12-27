@@ -29,10 +29,11 @@ Skip this when the user has already said exactly what to change.
 - Work in a separate worktree, never in the user's checkout. Keep an unchanged copy running as "before".
 - One commit per item, each made directly on the base commit rather than on the previous item, so
   that skipping one never drags another along. Keep a ref to each: `git update-ref refs/ui-review/<id> <commit>`.
-- Typecheck and lint every commit alone, and all of them cherry-picked together.
+- Typecheck and lint every commit alone, and all of them cherry-picked together (of alternatives, one at a time).
 - Start both dev servers on fixed ports.
 
-To compare options A and B, make one item per option with the same "before".
+To compare options A and B, make one item per option with the same "before", and give them all the
+same `oneOf` name, so that only one can be taken.
 
 ## 2. Describe the items
 
@@ -66,6 +67,7 @@ Write `REVIEW/review.json`:
   `fullPage: true` takes the whole page.
 - `steps`, in order: `click`, `hover`, `focus`, `scroll` (selector or y), `wait` (selector or ms),
   `type` (text), `key` (`"Escape"`), `eval` (JavaScript).
+- `oneOf`: any name shared by items that are alternatives, e.g. `"oneOf": "favicon"`. Taking one skips the others.
 - Also per item: `viewport`, `colorScheme` (`"dark"`), `localStorage` (object), `settle` (ms).
 - `before` / `after` objects on an item override any of these for one side, e.g. when a selector changed.
 
@@ -100,6 +102,7 @@ run `board.mjs status REVIEW`. Never make or guess a choice for them.
 - `skip`: leave it out.
 - `needs-work`: change it as the note and marks say, amend its commit, update `commit`, add 1 to the item's
   `round` (starts at 1), and capture it again. The new round clears the old choice and marks, and shows what was asked.
+- One of a `oneOf` set taken and another `needs-work`: revise that one first and let the user compare again.
 - `null`: not decided. Ask; do not treat it as a take or a skip.
 
 `marks` are requests about one place each. **Open every picture listed in `marked`**: it is the

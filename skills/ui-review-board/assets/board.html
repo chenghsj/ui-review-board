@@ -180,13 +180,15 @@ const TEXT = {
     progress: (n, all, asks) => `${n} of ${all} decided` + (asks ? `, ${asks} marked` : ""), sentStatus: "Sent. Change anything to send again.",
     unsure: (n) => `${n} not decided yet. Press Send again to send anyway.`, earlier: "You asked last time: ", and: "; ", failed: "Not saved: ",
     same: "Before and after look exactly the same.", missing: "This screenshot could not be taken.", divider: "Position of the divider", modes: "Compare", zooms: "Zoom",
-    see: (side) => `Show ${side.toLowerCase()}`, space: "Space", hint: "Click or drag on a picture to mark a request", ask: "What should change here?", keep: "Save", drop: "Delete", cancel: "Cancel", request: (n) => `Request ${n}`, remove: (n) => `Delete request ${n}`, sure: (n) => `Delete request ${n}?`, fold: "Show or hide requests" },
+    see: (side) => `Show ${side.toLowerCase()}`, space: "Space", hint: "Click or drag on a picture to mark a request", ask: "What should change here?", keep: "Save", drop: "Delete", cancel: "Cancel", request: (n) => `Request ${n}`, remove: (n) => `Delete request ${n}`, sure: (n) => `Delete request ${n}?`, fold: "Show or hide requests",
+    oneOf: (n) => `pick 1 of ${n}`, passed: (titles) => `Only one of these can be taken, so this is now skipped: ${titles.join(", ")}` },
   zh: { before: "修改前", after: "修改後", side: "並排", slider: "滑桿", flip: "切換", fit: "符合畫面", take: "採用", skip: "不採用", "needs-work": "再改",
     note: "給 agent 的備註（M）", auto: "選完跳下一項", prev: "上一項", next: "下一項", send: "送出決定", sent: "已送出",
     progress: (n, all, asks) => `已決定 ${n}／${all} 項` + (asks ? `，標記 ${asks} 處` : ""), sentStatus: "已送出。有改動就可以再送一次。",
     unsure: (n) => `還有 ${n} 項沒決定。再按一次「送出決定」就會直接送出。`, earlier: "你上次的需求：", and: "；", failed: "沒有存到：",
     same: "修改前後的畫面完全相同。", missing: "這張截圖沒有拍成功。", divider: "分隔線位置", modes: "比較方式", zooms: "縮放",
-    see: (side) => `看${side}`, space: "空白鍵", hint: "在圖上點一下或拖曳框選，標記需求", ask: "這裡要怎麼改？", keep: "儲存", drop: "刪除", cancel: "取消", request: (n) => `需求 ${n}`, remove: (n) => `刪除需求 ${n}`, sure: (n) => `要刪除需求 ${n} 嗎？`, fold: "收合或展開需求" },
+    see: (side) => `看${side}`, space: "空白鍵", hint: "在圖上點一下或拖曳框選，標記需求", ask: "這裡要怎麼改？", keep: "儲存", drop: "刪除", cancel: "取消", request: (n) => `需求 ${n}`, remove: (n) => `刪除需求 ${n}`, sure: (n) => `要刪除需求 ${n} 嗎？`, fold: "收合或展開需求",
+    oneOf: (n) => `${n} 選 1`, passed: (titles) => `這組只能採用一個，所以改為不採用：${titles.join("、")}` },
 }
 const MODES = ["side", "slider", "flip"], CHOICES = ["take", "skip", "needs-work"], KEYS = { take: "T", skip: "S", "needs-work": "N" }, MARKS = { take: "✓", skip: "×", "needs-work": "!" }
 const $ = (id) => document.getElementById(id)
@@ -229,10 +231,25 @@ function go(to) {
   history.replaceState(null, "", "#" + item().id)
   draw()
 }
+/** Items skipped only because another of their set was taken, not because the reviewer said so. */
+const passed = new Set()
+const setOf = (it) => it.oneOf ? review.items.filter((other) => other.oneOf === it.oneOf) : [it]
+/** Keeps at most one of a set taken. What needs work stays so: it is a request, not a second take. */
+function settle(it) {
+  const others = setOf(it).filter((other) => other !== it), choiceOf = (other) => made(other).choice
+  if (choiceOf(it) === "take") {
+    const losing = others.filter((other) => [null, "take"].includes(choiceOf(other)))
+    for (const other of losing) { passed.add(other.id); decide(other, { choice: "skip" }) }
+    if (losing.length) say(t.passed(losing.map((other) => other.title)))
+  } else if (!others.some((other) => choiceOf(other) === "take")) {
+    for (const other of others) if (passed.delete(other.id)) decide(other, { choice: null })
+  }
+}
 function choose(choice) {
   assumed.delete(item().id)
-  const same = made(item()).choice === choice, note = $("note").value
+  const sure = !passed.delete(item().id), same = sure && made(item()).choice === choice, note = $("note").value
   decide(item(), { choice: same ? null : choice, note })
+  settle(item())
   if (choice === "needs-work" && !same && !note && !made(item()).marks.length) return $("note").focus()
   if ($("auto").checked && !same) go(index + 1)
 }
@@ -509,7 +526,7 @@ function draw() {
   const it = item(), shot = shots[it.id] ?? {}, view = shot.after?.viewport
   $("name").textContent = it.title
   $("summary").textContent = it.summary ?? ""
-  $("meta").textContent = [`${index + 1} / ${review.items.length}`, it.id, it.kind, view && `${view.width} × ${view.height}`].filter(Boolean).join(" · ")
+  $("meta").textContent = [`${index + 1} / ${review.items.length}`, it.id, it.kind, it.oneOf && t.oneOf(setOf(it).length), view && `${view.width} × ${view.height}`].filter(Boolean).join(" · ")
   const last = decisions.items[it.id], asked = last && last.round !== round(it) ? [last.note, ...(last.marks ?? []).map((mark) => mark.text)].filter(Boolean) : []
   $("earlier").hidden = !asked.length && !shot.identical
   $("earlier").textContent = [asked.length && t.earlier + asked.join(t.and), shot.identical && t.same].filter(Boolean).join(" ")

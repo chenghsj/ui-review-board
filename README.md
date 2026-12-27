@@ -25,6 +25,7 @@ On the board:
 
 - **Compare** side by side, with a slider, or by flipping between the two pictures.
 - **Decide** on each change: take, skip, or needs work.
+- **Choose between versions** of the same change: taking one skips the others.
 - **Mark a request** by clicking or dragging on a picture, then write what should change there.
 - **Send** your choices when you are done. Nothing happens before that.
 

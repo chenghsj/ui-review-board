@@ -14,6 +14,7 @@ export function loadReview(dir) {
     if (seen.has(item.id)) throw new Error(`Duplicate item id ${item.id}`)
     seen.add(item.id)
     if (!item.title) throw new Error(`${item.id} needs a title`)
+    if (item.oneOf && review.items.filter((other) => other.oneOf === item.oneOf).length < 2) throw new Error(`${item.id} is the only item with oneOf ${JSON.stringify(item.oneOf)}`)
   }
   return review
 }
