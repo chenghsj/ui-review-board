@@ -104,14 +104,19 @@ if (command === "status") {
           decisions.submittedAt = new Date().toISOString()
           decisions.submittedRounds = rounds(review)
         } else {
-          const { id, choice, note, marks, round } = sent
+          const { id, choice, note, marks, round, auto, base } = sent
           const item = review.items.find((candidate) => candidate.id === id)
-          if (!item || (choice !== null && !choices.includes(choice)) || typeof note !== "string" || !validMarks(marks)) return json(400, { error: "Bad choice" })
+          if (!item || (choice !== null && !choices.includes(choice)) || typeof note !== "string" || !validMarks(marks) || ![undefined, true, false].includes(auto)) return json(400, { error: "Bad choice" })
           if (round !== undefined && round !== (item.round ?? 1)) return changed()
-          decisions.items[id] = { choice, note, marks, round: item.round ?? 1, at: new Date().toISOString() }
+          const last = decisions.items[id], rev = last?.rev ?? 0
+          // A page that has not seen the latest change to this item, made in another window, would undo it.
+          if (base !== undefined && base !== rev) return json(409, { error: "Changed in another window", decisions })
+          // auto: the board chose this, not the reviewer, so the board may take it back.
+          decisions.items[id] = { choice, note, marks, ...(auto && { auto }), round: item.round ?? 1, at: new Date().toISOString(), rev: rev + 1 }
           decisions.submittedAt = null
-          // Drawn again when the choices are sent; an old one would show the wrong marks.
-          for (const side of sides) rmSync(markedPath(dir, id, side), { force: true })
+          // A picture with the marks drawn on it stays right until the marks change. It is drawn again when the choices are sent.
+          const before = last?.round === (item.round ?? 1) ? last.marks : []
+          if (JSON.stringify(marks) !== JSON.stringify(before)) for (const side of sides) rmSync(markedPath(dir, id, side), { force: true })
         }
         saveDecisions(dir, decisions)
         return json(200, decisions)

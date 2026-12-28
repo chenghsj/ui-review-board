@@ -183,6 +183,7 @@ const TEXT = {
     same: "Before and after look exactly the same.", missing: "This screenshot could not be taken.", divider: "Position of the divider", modes: "Compare", zooms: "Zoom",
     see: (side) => `Show ${side.toLowerCase()}`, space: "Space", hint: "Click or drag on a picture to mark a request", ask: "What should change here?", keep: "Save", drop: "Delete", cancel: "Cancel", request: (n) => `Request ${n}`, remove: (n) => `Delete request ${n}`, sure: (n) => `Delete request ${n}?`, fold: "Show or hide requests",
     changed: "The review has changed since this page was opened. Reload it first.",
+    elsewhere: "This item was changed in another window. That is shown now: make your change again.",
     oneOf: (n) => `pick 1 of ${n}`, passed: (titles) => `Only one of these can be taken, so this is now skipped: ${titles.join(", ")}` },
   zh: { before: "修改前", after: "修改後", side: "並排", slider: "滑桿", flip: "切換", fit: "符合畫面", take: "採用", skip: "不採用", "needs-work": "再改",
     note: "給 agent 的備註（M）", auto: "選完跳下一項", prev: "上一項", next: "下一項", send: "送出決定", sent: "已送出",
@@ -191,6 +192,7 @@ const TEXT = {
     same: "修改前後的畫面完全相同。", missing: "這張截圖沒有拍成功。", divider: "分隔線位置", modes: "比較方式", zooms: "縮放",
     see: (side) => `看${side}`, space: "空白鍵", hint: "在圖上點一下或拖曳框選，標記需求", ask: "這裡要怎麼改？", keep: "儲存", drop: "刪除", cancel: "取消", request: (n) => `需求 ${n}`, remove: (n) => `刪除需求 ${n}`, sure: (n) => `要刪除需求 ${n} 嗎？`, fold: "收合或展開需求",
     changed: "審查內容已經更新，請先重新整理頁面。",
+    elsewhere: "這一項剛在另一個視窗改過，現在顯示的是那邊的內容。請再改一次。",
     oneOf: (n) => `${n} 選 1`, passed: (titles) => `這組只能採用一個，所以改為不採用：${titles.join("、")}` },
 }
 const MODES = ["side", "slider", "flip"], CHOICES = ["take", "skip", "needs-work"], KEYS = { take: "T", skip: "S", "needs-work": "N" }, MARKS = { take: "✓", skip: "×", "needs-work": "!" }
@@ -204,29 +206,61 @@ let editing = null
 
 const item = () => review.items[index]
 const round = (it) => it.round ?? 1
-const made = (it) => { const d = decisions.items[it.id]; return { choice: null, note: "", marks: [], ...(d?.round === round(it) && d) } }
+/** auto: the board made this choice, not the reviewer: a skip because another of its set was taken, or needing work because it was marked. */
+const made = (it) => { const d = decisions.items[it.id]; return { choice: null, note: "", marks: [], auto: false, ...(d?.round === round(it) && d) } }
 
 async function post(path, body) {
   const response = await fetch(path, { method: "POST", body: body instanceof Blob ? body : JSON.stringify(body ?? {}) })
   const result = await response.json()
-  if (response.status === 409) throw new Error(t.changed)
+  if (response.status === 409) throw Object.assign(new Error(result.decisions ? t.elsewhere : t.changed), { decisions: result.decisions })
   if (!response.ok) throw new Error(result.error)
   return result
 }
 function say(text, bad = false) { $("status").textContent = text; $("status").classList.toggle("bad", bad) }
 
-/** Ids of items whose latest choice did not reach the server. They are tried again before the choices are sent. */
-const unsaved = new Set()
-const save = (it) => { const { choice, note, marks } = made(it); return post("decide", { id: it.id, choice, note, marks, round: round(it) }) }
+/** Items changed here in a way the server does not have yet: id and the number of the latest change. Those that failed are tried again before the choices are sent. */
+const unsaved = new Map()
+let changes = 0
+/** Sends the item as it is now. base is the last state of it seen from the server: if another window has changed it since, the server refuses. */
+async function save(it) {
+  const n = unsaved.get(it.id), { choice, note, marks, auto } = made(it)
+  const result = await post("decide", { id: it.id, choice, note, marks, auto, round: round(it), base: decisions.items[it.id]?.rev ?? 0 })
+  // The server now has this one from here, whatever else adopt() leaves alone.
+  if (decisions.items[it.id]) decisions.items[it.id].rev = result.items[it.id].rev
+  if (unsaved.get(it.id) === n) unsaved.delete(it.id)
+  adopt(result)
+}
+/** Says why a change did not reach the server. If another window changed the item first, shows what that left and drops the change made here. */
+function failed(it, error) {
+  if (error.decisions) { unsaved.delete(it.id); adopt(error.decisions) }
+  say(error.decisions ? error.message : t.failed + error.message, true)
+}
+/** Takes what the server has, except for items that are being changed here. */
+function adopt(server) {
+  for (const { id } of review.items) {
+    if (unsaved.has(id) || (editing && id === item().id)) continue
+    if (server.items[id]) decisions.items[id] = server.items[id]
+    else delete decisions.items[id]
+  }
+  decisions.submittedAt = unsaved.size ? null : server.submittedAt
+  drawList(); drawChoices(); drawMarks()
+  if (document.activeElement !== $("note")) $("note").value = made(item()).note
+}
+/** Another window on the same board may have changed the choices. */
+async function refresh() {
+  const response = await fetch("data")
+  if (response.ok) adopt((await response.json()).decisions)
+}
 /** Shows the change at once and saves in order, so quick changes cannot overtake each other. */
 function decide(it, change) {
-  const { choice, note, marks } = { ...made(it), ...change }
-  decisions.items[it.id] = { choice, note, marks, round: round(it) }
+  const { choice, note, marks, auto } = { ...made(it), ...change }
+  decisions.items[it.id] = { choice, note, marks, auto, round: round(it), rev: decisions.items[it.id]?.rev }
   decisions.submittedAt = null
   confirming = false
   say("")
   drawList(); drawChoices(); drawMarks()
-  saving = saving.then(() => save(it)).then(() => unsaved.delete(it.id), (error) => { unsaved.add(it.id); say(t.failed + error.message, true) })
+  unsaved.set(it.id, ++changes)
+  saving = saving.then(() => save(it)).catch((error) => failed(it, error))
 }
 function saveNote() { if ($("note").value !== made(item()).note) decide(item(), { note: $("note").value }) }
 function go(to) {
@@ -238,24 +272,23 @@ function go(to) {
   history.replaceState(null, "", "#" + item().id)
   draw()
 }
-/** Items skipped only because another of their set was taken, not because the reviewer said so. */
-const passed = new Set()
 const setOf = (it) => it.oneOf ? review.items.filter((other) => other.oneOf === it.oneOf) : [it]
 /** Keeps at most one of a set taken. What needs work stays so: it is a request, not a second take. */
 function settle(it) {
   const others = setOf(it).filter((other) => other !== it), choiceOf = (other) => made(other).choice
   if (choiceOf(it) === "take") {
     const losing = others.filter((other) => [null, "take"].includes(choiceOf(other)))
-    for (const other of losing) { passed.add(other.id); decide(other, { choice: "skip" }) }
+    for (const other of losing) decide(other, { choice: "skip", auto: true })
     if (losing.length) say(t.passed(losing.map((other) => other.title)))
   } else if (!others.some((other) => choiceOf(other) === "take")) {
-    for (const other of others) if (passed.delete(other.id)) decide(other, { choice: null })
+    for (const other of others) if (made(other).auto && choiceOf(other) === "skip") decide(other, { choice: null, auto: false })
   }
 }
 function choose(choice) {
-  assumed.delete(item().id)
-  const sure = !passed.delete(item().id), same = sure && made(item()).choice === choice, note = $("note").value
-  decide(item(), { choice: same ? null : choice, note })
+  const was = made(item()), note = $("note").value
+  // Pressing Skip on what the board skipped makes the skip the reviewer's own, rather than undoing it.
+  const same = was.choice === choice && !(was.auto && choice === "skip")
+  decide(item(), { choice: same ? null : choice, note, auto: false })
   settle(item())
   if (choice === "needs-work" && !same && !note && !made(item()).marks.length) return $("note").focus()
   if ($("auto").checked && !same) go(index + 1)
@@ -488,10 +521,9 @@ function closeEditor(keep = true) {
   $("ask").blur()
   $("editor").hidden = true
   if (!keep || !text || text === mark.text) return drawMarks()
-  // A request on something not decided yet means it needs work.
-  if (!choice) assumed.add(item().id)
   folded.items.delete(item().id)
-  decide(item(), { marks: marks.toSpliced(n, 1, { ...mark, text }), choice: choice ?? "needs-work" })
+  // A request on something not decided yet means it needs work.
+  decide(item(), { marks: marks.toSpliced(n, 1, { ...mark, text }), ...(!choice && { choice: "needs-work", auto: true }) })
 }
 /** The Delete button of a request that is not saved yet only closes it; there is nothing to lose but a few words. */
 function dropMark() {
@@ -522,12 +554,11 @@ function closeConfirm(sure = false) {
   if (sure) remove()
   else if (editing) $("ask").focus({ preventScroll: true })
 }
-/** Items that need work only because they were marked, not because the reviewer said so. */
-const assumed = new Set()
 function removeMark(it, n) {
-  const { choice, note, marks } = made(it)
-  const over = assumed.has(it.id) && marks.length === 1 && !note
-  decide(it, { marks: marks.toSpliced(n, 1), choice: over ? null : choice })
+  const { choice, note, marks, auto } = made(it)
+  // What needs work only because it was marked no longer does without its last mark.
+  const over = auto && choice === "needs-work" && marks.length === 1 && !note
+  decide(it, { marks: marks.toSpliced(n, 1), ...(over && { choice: null, auto: false }) })
 }
 function placeEditor() {
   const node = editing && markNode(editing.index)
@@ -575,13 +606,18 @@ async function drawnOn(it, side) {
 }
 async function send() {
   closeEditor(); saveNote()
-  const open = review.items.filter((it) => !made(it).choice).length
-  if (open && !confirming) { confirming = true; return say(t.unsure(open)) }
   $("send").disabled = true
   await saving
   try {
     // Without this, a choice that failed to save earlier would be missing from what is sent, with nothing to show for it.
-    for (const id of [...unsaved]) { await save(review.items.find((it) => it.id === id)); unsaved.delete(id) }
+    for (const id of [...unsaved.keys()]) {
+      const it = review.items.find((candidate) => candidate.id === id)
+      try { await save(it) } catch (error) { failed(it, error); return drawList() }
+    }
+    // What is counted, drawn and sent has to be what the server has, with the choices made in other windows.
+    await refresh()
+    const open = review.items.filter((it) => !made(it).choice).length
+    if (open && !confirming) { confirming = true; say(t.unsure(open)); return drawList() }
     for (const it of review.items) for (const side of new Set(made(it).marks.map((mark) => mark.side))) {
       // The words and places are saved already, so a picture that fails must not hold up the choices.
       try { await post(`marked/${it.id}-${side}`, await drawnOn(it, side)) } catch (error) { console.warn(error) }
@@ -656,6 +692,9 @@ async function start() {
   buildList()
   draw()
   new ResizeObserver(layout).observe($("stage"))
+  // Coming back to this window: look at what was chosen in others meanwhile.
+  const look = () => { if (!document.hidden) saving = saving.then(refresh).catch(() => {}) }
+  window.addEventListener("focus", look); document.addEventListener("visibilitychange", look)
   if (decisions.submittedAt) say(t.sentStatus)
 }
 start().catch((error) => { document.body.textContent = error.message })
