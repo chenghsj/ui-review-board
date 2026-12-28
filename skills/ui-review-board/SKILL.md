@@ -76,6 +76,11 @@ Skip this when the user has already said exactly what to change.
   `git update-ref refs/ui-review/<name>/<id> <commit>`.
 - Run the project's checks, such as typecheck and lint, on every commit alone and on all of them
   cherry-picked together; where items are alternatives, once with each.
+- A cherry-pick that conflicts means two items change the same or neighbouring lines. If the
+  page can have both changes, resolve it so that it does, then
+  `git -c core.editor=true cherry-pick --continue` (without that setting it may wait for an
+  editor). If it cannot, they are alternatives: give them the same `oneOf`, and
+  `git cherry-pick --skip` this one. Each item's own commit stays on the base alone.
 - Start a dev server in each worktree, on a port that is free, with
   `node SKILL/scripts/detach.mjs REVIEW/logs/after.log <command>` run in that worktree. It keeps
   the server up after your turn ends, which later rounds need, and records it next to the log, so
@@ -142,11 +147,14 @@ Then **open the images in `REVIEW/shots/` and look at them.** Check that the cha
 nothing is cut off, and that both sides show the same state. Fix any `FAIL`, `SAME`, `page error` or
 `note` line first.
 
-To picture something that is not an item, such as the page with everything taken together, check
-that out in `REVIEW/after` and give `capture.mjs` another folder with a `review.json` of its own,
-such as `REVIEW/final`. That file is written like the main one, but needs no more than `after`
-and `items` with an `id` and a `title` each. Run it with `--side after`, or it tries to take a
-"before" as well. The pictures are in `REVIEW/final/shots/`.
+Look at the page with all the items together too, once with each alternative: changes can
+combine without a conflict and still spoil each other, which no check finds. If they do, change
+an item so that they do not and it still works alone, or make them alternatives. To picture
+that page, or anything else that is not an item, check it out in `REVIEW/after` and give
+`capture.mjs` another folder with a `review.json` of its own, such as `REVIEW/final`. That file
+is written like the main one, but needs no more than `after` and `items` with an `id` and a
+`title` each. Run it with `--side after`, or it tries to take a "before" as well. The pictures
+are in `REVIEW/final/shots/`.
 
 ## 4. Hand over the board
 
@@ -169,8 +177,10 @@ they have sent, then run `board.mjs status REVIEW`. Never make or guess a choice
   is at round 1, so give it 2): that clears the old choice and marks and shows what was asked, so
   the new picture has to be there first.
 - `take`: once nothing needs work, cherry-pick the taken commits onto the review branch: a new
-  branch `ui-review/<name>` at the base commit, checked out in `REVIEW/after`. Run the project's
-  checks on it.
+  branch `ui-review/<name>` at the base commit, checked out in `REVIEW/after`. Resolve a conflict
+  as in section 1. Run the project's checks on the branch, and look at the page with the taken
+  items together (section 3): each change has to be there as its picture showed it. If two
+  taken items cannot both be, ask the user which.
 - `skip`: leave it out.
 - One of a `oneOf` set taken and another `needs-work`: revise that one first and let the user compare again.
 - `null`: not decided. Ask; do not treat it as a take or a skip.
